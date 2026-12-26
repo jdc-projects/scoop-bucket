@@ -1,0 +1,20 @@
+{
+    "##": "Written by md-export's release workflow. Change scripts/scoop.mjs there instead.",
+    "version": "1.2.0",
+    "description": "Convert Markdown to PDF, with Mermaid diagrams",
+    "homepage": "https://md-export.jdc-projects.dev/",
+    "license": "MIT|Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/jdc-projects/md-export/releases/download/v1.2.0/md-export-1.2.0-x86_64-pc-windows-msvc.zip",
+            "hash": "0fb7e76debc87e60a84073ccac892b1b56e28e9e2ce030048b997d052a26d4b9",
+            "extract_dir": "md-export-1.2.0-x86_64-pc-windows-msvc"
+        },
+        "arm64": {
+            "url": "https://github.com/jdc-projects/md-export/releases/download/v1.2.0/md-export-1.2.0-aarch64-pc-windows-msvc.zip",
+            "hash": "6687e5d566d57a3627d90b9d36fbabb0350614e2c55db4ecb8cde963775bb75f",
+            "extract_dir": "md-export-1.2.0-aarch64-pc-windows-msvc"
+        }
+    },
+    "bin": "md-export.exe"
+}

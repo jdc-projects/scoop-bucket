@@ -1,0 +1,74 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Scoop
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+          "$HOME\scoop\shims" >> $env:GITHUB_PATH
+      - name: Install an older version, from a copy of this bucket
+        run: |
+          $copy = "$env:RUNNER_TEMP\bucket"
+          Copy-Item bucket "$copy\bucket" -Recurse
+          (Get-Content "$copy\bucket\md-export.json" -Raw) -replace '"version": ".*?"', '"version": "0.0.1"' |
+            Set-Content "$copy\bucket\md-export.json"
+          git -C $copy init --quiet --initial-branch main
+          git -C $copy config user.name test
+          git -C $copy config user.email test@localhost
+          git -C $copy add .
+          git -C $copy commit --quiet --message old
+          scoop bucket add jdc-projects $copy
+          scoop install jdc-projects/md-export
+          if (-not (Test-Path "$HOME\scoop\apps\md-export\0.0.1\md-export.exe")) { throw "not installed" }
+      - name: Update to this one
+        run: |
+          $copy = "$env:RUNNER_TEMP\bucket"
+          New-Item "$env:ProgramFiles\md-export" -ItemType Directory | Out-Null
+          Set-Content "$env:ProgramFiles\md-export\md-export.yaml" "version: 1"
+          Copy-Item bucket\md-export.json "$copy\bucket" -Force
+          git -C $copy commit --quiet --all --message new
+          scoop update
+          scoop update md-export
+          $version = (Get-Content bucket\md-export.json | ConvertFrom-Json).version
+          if ((md-export --version) -ne "md-export $version") { throw "not updated" }
+      - name: Convert a page with a diagram
+        run: |
+          Set-Content page.md "# Page`n`n``````mermaid`ngraph LR; a --> b`n``````"
+          md-export convert page.md
+          if ($LASTEXITCODE) { throw "failed" }
+          if ((Get-Content page.pdf -TotalCount 1) -notlike "%PDF-*") { throw "not a PDF" }
+          md-export update --check
+          Get-ChildItem "$HOME\scoop\apps\md-export\current" | Select-Object -ExpandProperty Name
+      - name: Uninstall, which leaves the config
+        run: |
+          scoop uninstall md-export
+          if (Get-Command md-export -ErrorAction Ignore) { throw "still there" }
+          Get-Content "$env:ProgramFiles\md-export\md-export.yaml"
