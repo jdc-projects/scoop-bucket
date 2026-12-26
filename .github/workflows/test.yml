@@ -45,7 +45,7 @@ jobs:
           git -C $copy config user.email test@localhost
           git -C $copy add .
           git -C $copy commit --quiet --message old
-          scoop bucket add jdc-projects $copy
+          scoop bucket add jdc-projects "file:///$($copy.Replace("\", "/"))"
           scoop install jdc-projects/md-export
           if (-not (Test-Path "$HOME\scoop\apps\md-export\0.0.1\md-export.exe")) { throw "not installed" }
       - name: Update to this one
