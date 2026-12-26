@@ -72,3 +72,11 @@ jobs:
           scoop uninstall md-export
           if (Get-Command md-export -ErrorAction Ignore) { throw "still there" }
           Get-Content "$env:ProgramFiles\md-export\md-export.yaml"
+      - name: Install as the README says
+        if: github.ref == 'refs/heads/main'
+        run: |
+          scoop bucket rm jdc-projects
+          scoop bucket add jdc-projects https://github.com/jdc-projects/scoop-bucket
+          scoop install jdc-projects/md-export
+          md-export --version
+          if ($LASTEXITCODE) { throw "failed" }
