@@ -96,3 +96,14 @@ jobs:
           scoop bucket add jdc-projects https://github.com/jdc-projects/scoop-bucket
           scoop install "jdc-projects/$env:NAME"
           & "tests\$env:NAME.ps1" installed
+
+  required: # the one check that the rule for main needs, whatever is in the matrix
+    name: Required
+    needs: [list, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ needs.list.result }} ${{ needs.test.result }}
+        run: '[ "$RESULTS" = "success success" ]'
