@@ -14,17 +14,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  list:
+    name: List the manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          names=$(basename -s .json bucket/*.json | jq -Rnc '[inputs]')
+          echo "names=$names" | tee -a "$GITHUB_OUTPUT"
+      - name: Check that each has its own test
+        run: for file in bucket/*.json; do ls "tests/$(basename "$file" .json).ps1"; done
+
   test:
-    name: Test (${{ matrix.os }})
+    name: Test ${{ matrix.name }} (${{ matrix.os }})
+    needs: list
     strategy:
       fail-fast: false
       matrix:
+        name: ${{ fromJSON(needs.list.outputs.names) }}
         os: [windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
       run:
         shell: pwsh
+    env:
+      NAME: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,45 +59,51 @@ jobs:
         run: |
           $copy = "$env:RUNNER_TEMP\bucket"
           Copy-Item bucket "$copy\bucket" -Recurse
-          (Get-Content "$copy\bucket\md-export.json" -Raw) -replace '"version": ".*?"', '"version": "0.0.1"' |
-            Set-Content "$copy\bucket\md-export.json"
+          (Get-Content "$copy\bucket\$env:NAME.json" -Raw) -replace '"version": ".*?"', '"version": "0.0.1"' |
+            Set-Content "$copy\bucket\$env:NAME.json"
           git -C $copy init --quiet --initial-branch main
           git -C $copy config user.name test
           git -C $copy config user.email test@localhost
           git -C $copy add .
           git -C $copy commit --quiet --message old
           scoop bucket add jdc-projects "file:///$($copy.Replace("\", "/"))"
-          scoop install jdc-projects/md-export
-          if (-not (Test-Path "$HOME\scoop\apps\md-export\0.0.1\md-export.exe")) { throw "not installed" }
+          scoop install "jdc-projects/$env:NAME"
+          $installed = Split-Path (Get-Item "$HOME\scoop\apps\$env:NAME\current").Target -Leaf
+          if ($installed -ne "0.0.1") { throw "$installed is installed" }
       - name: Update to this one
         run: |
           $copy = "$env:RUNNER_TEMP\bucket"
-          New-Item "$env:ProgramFiles\md-export" -ItemType Directory | Out-Null
-          Set-Content "$env:ProgramFiles\md-export\md-export.yaml" "version: 1"
-          Copy-Item bucket\md-export.json "$copy\bucket" -Force
+          & "tests\$env:NAME.ps1" before
+          Copy-Item "bucket\$env:NAME.json" "$copy\bucket" -Force
           git -C $copy commit --quiet --all --message new
           scoop update
-          scoop update md-export
-          $version = (Get-Content bucket\md-export.json | ConvertFrom-Json).version
-          if ((md-export --version) -ne "md-export $version") { throw "not updated" }
-      - name: Convert a page with a diagram
+          scoop update $env:NAME
+          $version = (Get-Content "bucket\$env:NAME.json" | ConvertFrom-Json).version
+          $installed = Split-Path (Get-Item "$HOME\scoop\apps\$env:NAME\current").Target -Leaf
+          if ($installed -ne $version) { throw "$installed is installed, not $version" }
+      - name: Use it
         run: |
-          Set-Content page.md "# Page`n`n``````mermaid`ngraph LR; a --> b`n``````"
-          md-export convert page.md
-          if ($LASTEXITCODE) { throw "failed" }
-          if ((Get-Content page.pdf -TotalCount 1) -notlike "%PDF-*") { throw "not a PDF" }
-          md-export update --check
-          Get-ChildItem "$HOME\scoop\apps\md-export\current" | Select-Object -ExpandProperty Name
-      - name: Uninstall, which leaves the config
+          & "tests\$env:NAME.ps1" installed
+      - name: Uninstall
         run: |
-          scoop uninstall md-export
-          if (Get-Command md-export -ErrorAction Ignore) { throw "still there" }
-          Get-Content "$env:ProgramFiles\md-export\md-export.yaml"
+          scoop uninstall $env:NAME
+          if (Test-Path "$HOME\scoop\apps\$env:NAME") { throw "still there" }
+          & "tests\$env:NAME.ps1" removed
       - name: Install as the README says
         if: github.ref == 'refs/heads/main'
         run: |
           scoop bucket rm jdc-projects
           scoop bucket add jdc-projects https://github.com/jdc-projects/scoop-bucket
-          scoop install jdc-projects/md-export
-          md-export --version
-          if ($LASTEXITCODE) { throw "failed" }
+          scoop install "jdc-projects/$env:NAME"
+          & "tests\$env:NAME.ps1" installed
+
+  required: # the one check that the rule for main needs, whatever is in the matrix
+    name: Required
+    needs: [list, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ needs.list.result }} ${{ needs.test.result }}
+        run: '[ "$RESULTS" = "success success" ]'
