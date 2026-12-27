@@ -68,7 +68,8 @@ jobs:
           git -C $copy commit --quiet --message old
           scoop bucket add jdc-projects "file:///$($copy.Replace("\", "/"))"
           scoop install "jdc-projects/$env:NAME"
-          if (-not (Test-Path "$HOME\scoop\apps\$env:NAME\0.0.1\manifest.json")) { throw "not installed" }
+          $installed = Split-Path (Get-Item "$HOME\scoop\apps\$env:NAME\current").Target -Leaf
+          if ($installed -ne "0.0.1") { throw "$installed is installed" }
       - name: Update to this one
         run: |
           $copy = "$env:RUNNER_TEMP\bucket"
@@ -78,8 +79,8 @@ jobs:
           scoop update
           scoop update $env:NAME
           $version = (Get-Content "bucket\$env:NAME.json" | ConvertFrom-Json).version
-          $installed = (Get-Content "$HOME\scoop\apps\$env:NAME\current\manifest.json" | ConvertFrom-Json).version
-          if ($installed -ne $version) { throw "not updated" }
+          $installed = Split-Path (Get-Item "$HOME\scoop\apps\$env:NAME\current").Target -Leaf
+          if ($installed -ne $version) { throw "$installed is installed, not $version" }
       - name: Use it
         run: |
           & "tests\$env:NAME.ps1" installed
