@@ -1,19 +1,19 @@
 {
     "##": "Written by md-export's release workflow. Change scripts/scoop.ts there instead.",
-    "version": "2.4.0",
+    "version": "2.5.0",
     "description": "Convert Markdown to PDF, Word, HTML or PNG, with Mermaid diagrams",
     "homepage": "https://md-export.jdc-projects.dev/",
     "license": "MIT|Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/jdc-projects/md-export/releases/download/v2.4.0/md-export-2.4.0-x86_64-pc-windows-msvc.zip",
-            "hash": "479be01ec2d8d999a7a0196317377dbaf66b8e1af752cf5b657936d0c85eb55e",
-            "extract_dir": "md-export-2.4.0-x86_64-pc-windows-msvc"
+            "url": "https://github.com/jdc-projects/md-export/releases/download/v2.5.0/md-export-2.5.0-x86_64-pc-windows-msvc.zip",
+            "hash": "acabf89b8d2621d7bdeb02a1efbe7aadec49b176a3c10a5908b91f224a27aa9a",
+            "extract_dir": "md-export-2.5.0-x86_64-pc-windows-msvc"
         },
         "arm64": {
-            "url": "https://github.com/jdc-projects/md-export/releases/download/v2.4.0/md-export-2.4.0-aarch64-pc-windows-msvc.zip",
-            "hash": "c28d0dad5ff5ebae6a94d259b4c94c1355ff4aee339a5a91c7824a80a2b16fd2",
-            "extract_dir": "md-export-2.4.0-aarch64-pc-windows-msvc"
+            "url": "https://github.com/jdc-projects/md-export/releases/download/v2.5.0/md-export-2.5.0-aarch64-pc-windows-msvc.zip",
+            "hash": "dd6c1405fc48d9fc1ee16669eee157c4cc4eefa0b208166be50e3de6441461a4",
+            "extract_dir": "md-export-2.5.0-aarch64-pc-windows-msvc"
         }
     },
     "bin": "md-export.exe"
